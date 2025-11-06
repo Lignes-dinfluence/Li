@@ -1,0 +1,203 @@
+Algorithme général pour tracer la ligne d’influence avec demi-droites
+1. Initialisation
+Préparer la liste ordonnée des demi-droites (segments) :
+
+Pour chaque demi-droite, connaître son abscisse de début et de fin.
+
+Pour deux demi-droites consécutives, connaître :
+
+Leur pente ;
+
+Un point connu sur chacune (par exemple le point de jonction).
+
+Pour d’autres demi-droites, savoir si :
+
+Y est imposé partout (ex : Y=0)
+
+Rien n’est connu pour l’instant.
+
+2. Propagation des points connus (par les segments horizontaux)
+Parcourir tous les segments.
+
+Pour chaque segment imposé à Y=0 (ou une autre valeur), :
+
+Imposer Y=0 à la jonction gauche (fin du segment de gauche) si elle existe.
+
+Imposer Y=0 à la jonction droite (début du segment de droite) si elle existe.
+
+Ces points deviennent “connus” pour les segments voisins.
+
+3. Calcul des équations sur chaque segment
+Pour chaque segment (dans l’ordre) :
+
+Si le segment est imposé à Y=0 partout :
+
+Affecter Y=0 à toutes ses jonctions.
+
+Si tu connais la pente ET un point :
+
+Calculer la droite affine du segment (
+𝑌
+(
+𝑥
+)
+=
+𝑎
+(
+𝑥
+−
+𝑥
+0
+)
++
+𝑌
+0
+Y(x)=a(x−x 
+0
+​
+ )+Y 
+0
+​
+ ).
+
+En déduire Y à l’autre extrémité (propagation).
+
+Si tu connais les deux valeurs de Y (début et fin du segment) :
+
+Calculer la pente pour relier ces deux points.
+
+Sinon (aucun point, aucune pente connue) :
+
+Segment horizontal, valeur Y constante (héritée du point connu le plus proche).
+
+Si aucun point n’est connu, on peut bloquer à 0 par défaut, ou ignorer ce segment (à discuter).
+
+4. Propagation à partir des “ancrages”
+Pour les deux segments consécutifs dont tu connais la pente ET un point :
+
+À partir de leur point connu, propager :
+
+Vers la gauche : pour chaque segment, si tu as assez d’info, calculer, sinon arrêter (segment horizontal).
+
+Vers la droite : même principe.
+
+5. Finalisation
+Enregistrer pour chaque segment :
+
+Les coordonnées (x0, x1)
+
+Les valeurs de Y aux extrémités (Y0, Y1)
+
+La pente si connue/calculée
+
+6. Tracé
+Relier chaque segment (avec ses valeurs Y et abscisses) pour afficher la ligne d’influence.
+
+puis j'ai dit que la partie initialisation n'etais pas complet.
+
+Récapitulatif de l’initialisation des propriétés de chaque poutre (hors les deux “cas particuliers” reliés à la section)
+Pour chaque poutre (sauf celles de la coupe) :
+
+Si déplacement = 0 :
+
+→ Tu imposes directement que Y = 0 partout sur cette poutre (c’est une poutre "bloquée" horizontalement).
+
+Tu n’as rien d’autre à faire pour cette poutre, tu passes à la suivante.
+
+Sinon, si la poutre contient un (ou plusieurs) appuis (appui simple, double, encastrement, etc.) :
+
+→ Tu déclares que tu connais un point sur cette poutre : l’abscisse de l’appui, où Y(appui) = 0.
+
+(Tu ne sais pas forcément la pente sur toute la poutre, mais tu sais que la ligne d’influence passe par zéro à l’abscisse de l’appui.)
+
+Sinon (pas de déplacement nul, pas d’appui sur la poutre) :
+
+→ Tu ne connais rien sur cette poutre (ni pente, ni point), tu la laisses "indéterminée" pour l’instant.
+
+Exception :
+
+Les deux poutres “spéciales” liées à la section coupée (où tu connais la pente et un point) sont exclues de ce traitement, car leur cas est géré à part dans la suite de l’algorithme.
+
+les voicis
+
+Pour la poutre à gauche de la section :
+Si déplacement == 0 :
+
+Y = 0 partout sur cette poutre (segment horizontal)
+
+Point connu : Tous les points (Y=0 sur toute la poutre)
+
+Sinon, si liaison_gauche == 0 et liaison_droite == 1 :
+
+Si un appui du corps droit est présent :
+
+pente = (x_appui_corps_droite - x_debut_corps_droite) / (x_appui_corps_droite - x_debut_corps_gauche)
+
+Point connu : (x_debut_corps_gauche, Y=0)
+
+Sinon :
+
+pente = longueur_corps_droite / (longueur_corps_droite + longueur_corps_gauche)
+
+Point connu : (x_debut_corps_gauche, Y=0)
+
+Sinon, si liaison_gauche == 1 et liaison_droite == 1 :
+
+Si un appui du corps droit est présent :
+
+pente = (x_appui_corps_droite - x_debut_corps_droite) / (x_appui_corps_droite - x_appui_corps_gauche)
+
+Point connu : (x_appui_corps_gauche, Y=0)
+
+Sinon :
+
+pente = longueur_corps_droite / (x_fin_corps_droite - x_appui_corps_gauche)
+
+Point connu : (x_appui_corps_gauche, Y=0)
+
+Sinon, si liaison_corps_gauche == 1 et liaison_corps_droite == 0 :
+
+pente = 1
+
+Point connu : (x_fin_corps_gauche, Y=0)
+
+Pour la poutre à droite de la section :
+Si déplacement == 0 :
+
+Y = 0 partout sur cette poutre (segment horizontal)
+
+Point connu : Tous les points (Y=0 sur toute la poutre)
+
+Sinon, si liaison_gauche == 1 et liaison_droite == 0 :
+
+Si un appui du corps gauche est présent :
+
+pente = (x_fin_corps_gauche - x_appui_corps_gauche) / (x_fin_corps_droite - x_appui_corps_gauche)
+
+Point connu : (x_fin_corps_droite, Y=0)
+
+Sinon :
+
+pente = longueur_corps_gauche / (longueur_corps_droite + longueur_corps_gauche)
+
+Point connu : (x_fin_corps_droite, Y=0)
+
+Sinon, si liaison_gauche == 1 et liaison_droite == 1 :
+
+Si un appui du corps gauche est présent :
+
+pente = (x_fin_corps_gauche - x_appui_corps_gauche) / (x_appui_corps_droite - x_appui_corps_gauche)
+
+Point connu : (x_appui_corps_droite, Y=0)
+
+Sinon :
+
+pente = longueur_corps_gauche / (x_appui_corps_droite - x_debut_corps_droite)
+
+Point connu : (x_appui_corps_droite, Y=0)
+
+Sinon, si liaison_corps_gauche == 0 et liaison_corps_droite == 1 :
+
+pente = 1
+
+Point connu : (x_debut_corps_droite, Y=0)
