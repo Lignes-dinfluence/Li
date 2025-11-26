@@ -1,49 +1,56 @@
 from structure_de_base_ef import Poutre, Appui
-from decoupe_provi import decouper_poutres_tranchant
-from verfi import verifier_et_synchroniser_tranchant
-from demi_droite_prvi import traiter_demi_droites_apres_decoupe
+from enveloppe_effort_tranchant import calcul_enveloppe_tranchant_globale
 import matplotlib.pyplot as plt
 
-# 1. Structure d'essai (adapte si besoin)
-poutre = Poutre(0, 10, [Appui('simple', 0), Appui('simple', 5)])
-poutres = [poutre]
+def demander_float(msg):
+    while True:
+        try:
+            return float(input(msg))
+        except ValueError:
+            print("Valeur invalide, recommence.")
 
-# 2. Discrétisation des sections où l’on veut l’enveloppe
-n_sections = 20
-x_start = min(p.abscisse_depart for p in poutres)
-x_end   = max(p.abscisse_arrivee for p in poutres)
-xs = [x_start + i*(x_end-x_start)/(n_sections-1) for i in range(n_sections)]
+def demander_int(msg):
+    while True:
+        try:
+            return int(input(msg))
+        except ValueError:
+            print("Entier attendu, recommence.")
 
-enveloppe_max = []
-enveloppe_min = []
+def saisir_appuis():
+    appuis = []
+    n = demander_int("  Combien d'appuis pour cette poutre ? ")
+    for i in range(n):
+        print(f"    --- Appui {i+1} ---")
+        type_appui = input("    Type d'appui (simple/double/encastrement) : ").strip().lower()
+        pos = demander_float("    Position de l'appui (abscisse) : ")
+        appuis.append(Appui(type_appui, pos))
+    return appuis
 
-for x_section in xs:
-    # a. Découper la structure à x_section (pas d'appui sur section ici)
-    poutres_decoupees = decouper_poutres_tranchant([Poutre(p.abscisse_depart, p.abscisse_arrivee, list(p.appuis)) for p in poutres], x_section)
-    # b. Synchronisation des liaisons
-    index_gauche, index_droite = verifier_et_synchroniser_tranchant(poutres_decoupees, x_section)
-    # c. Générer les demi-droites pour cette découpe
-    demi_droites = traiter_demi_droites_apres_decoupe(
-        poutres_decoupees, x_section, index_gauche, index_droite
-    )
-    # d. Ligne d’influence de V en x_section : valeurs de la L.I. en chaque x_charge (déplacement de la charge)
-    # Pour structure 1 segment, la L.I. est donnée par eq sur chaque segment
-    # On évalue la L.I. sur n_points le long de la structure (ici, sur la même grille xs)
-    LI = [0]*n_sections
-    for j, x_charge in enumerate(xs):
-        for d in demi_droites:
-            if d.x_start - 1e-9 <= x_charge <= d.x_end + 1e-9 and d.eq_known and d.eq is not None:
-                LI[j] = d.eq(x_charge)
-    # e. Enveloppe en x_section = max et min sur la L.I.
-    enveloppe_max.append(max(LI))
-    enveloppe_min.append(min(LI))
+# ===== Saisie utilisateur =====
+poutres = []
+nb_poutres = demander_int("Combien de poutres à créer ? ")
 
-# 3. Tracé résultat
-plt.plot(xs, enveloppe_max, label="Enveloppe max")
-plt.plot(xs, enveloppe_min, label="Enveloppe min")
+for i in range(nb_poutres):
+    print(f"\n=== Poutre {i+1} ===")
+    x0 = demander_float("  Abscisse de départ : ")
+    x1 = demander_float("  Abscisse d'arrivée : ")
+    appuis = saisir_appuis()
+    poutre = Poutre(x0, x1, appuis)
+    poutres.append(poutre)
+
+print("\n=== Résumé de toutes les poutres ===")
+for i, poutre in enumerate(poutres):
+    print(f"\n--- Poutre {i+1} ---")
+    poutre.afficher_infos()
+
+# ===== Calcul de l’enveloppe et tracé =====
+xs, env_max, env_min = calcul_enveloppe_tranchant_globale(poutres, n_sections=20)
+
+plt.plot(xs, env_max, label="Enveloppe max")
+plt.plot(xs, env_min, label="Enveloppe min")
 plt.xlabel("x [m]")
 plt.ylabel("Effort tranchant extrême")
-plt.title("Enveloppe complète de l'effort tranchant")
+plt.title("Enveloppe de l'effort tranchant")
 plt.legend()
 plt.grid(True)
 plt.show()

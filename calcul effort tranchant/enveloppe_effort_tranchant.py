@@ -1,35 +1,49 @@
-# enveloppe_tranchant.py
+def points_valides(xs, poutres):
+    """Retourne la liste des abscisses xs qui tombent dans au moins une poutre (inclus extrémités).
+    """
+    xs_valides = []
+    for x in xs:
+        for poutre in poutres:
+            # Si x est dans une poutre, on le garde
+            if poutre.abscisse_depart - 1e-9 <= x <= poutre.abscisse_arrivee + 1e-9:
+                xs_valides.append(x)
+                break
+    return xs_valides
 
-def evaluer_LI(demi_droites, x):
+def calcul_enveloppe_tranchant_globale(poutres, n_sections=200):
     """
-    Évalue la ligne d'influence à l'abscisse x.
-    Cherche la demi-droite qui contient x.
+    Calcule l'enveloppe max/min de l'effort tranchant pour toute la poutre,
+    en excluant les points situés entre deux poutres.
+    Renvoie xs_valides, enveloppe_max, enveloppe_min
     """
-    for d in demi_droites:
-        if d.x_start - 1e-9 <= x <= d.x_end + 1e-9:
-            if d.eq_known and d.eq is not None:
-                return d.eq(x)
-            else:
-                return 0.0
-    return 0.0
+    from decoupe_provi import decouper_poutres_tranchant
+    from verfi import verifier_et_synchroniser_tranchant
+    from demi_droite_prvi import traiter_demi_droites_apres_decoupe
+    from structure_de_base_ef import Poutre
 
-def calcul_enveloppe_tranchant(demi_droites, n_points=200):
-    """
-    Calcule l'enveloppe max et min de l'effort tranchant
-    pour une charge ponctuelle mobile.
-    Renvoie xs, enveloppe_max, enveloppe_min (listes de float).
-    """
-    x_start = min(d.x_start for d in demi_droites)
-    x_end   = max(d.x_end for d in demi_droites)
-    xs = [x_start + i * (x_end - x_start) / (n_points - 1) for i in range(n_points)]
+    x_start = min(p.abscisse_depart for p in poutres)
+    x_end   = max(p.abscisse_arrivee for p in poutres)
+    xs_full = [x_start + i*(x_end-x_start)/(n_sections-1) for i in range(n_sections)]
+    xs = points_valides(xs_full, poutres)   # <<< FILTRE ICI
     enveloppe_max = []
     enveloppe_min = []
-    for xi in xs:
-        valeurs = []
-        # On fait circuler la charge sur toute la structure :
-        # Ici, la L.I. est justement l'effort tranchant en xi quand la charge est à xi
-        # Donc il suffit d'évaluer la L.I. à xi
-        v = evaluer_LI(demi_droites, xi)
-        enveloppe_max.append(max(0, v))
-        enveloppe_min.append(min(0, v))
+
+    for x_section in xs:
+        poutres_decoupees = decouper_poutres_tranchant(
+            [Poutre(p.abscisse_depart, p.abscisse_arrivee, list(p.appuis)) for p in poutres],
+            x_section
+        )
+        index_gauche, index_droite = verifier_et_synchroniser_tranchant(poutres_decoupees, x_section)
+        demi_droites = traiter_demi_droites_apres_decoupe(
+            poutres_decoupees, x_section, index_gauche, index_droite
+        )
+        LI = []
+        for x_charge in xs:
+            v = 0
+            for d in demi_droites:
+                if d.x_start - 1e-9 <= x_charge <= d.x_end + 1e-9 and d.eq_known and d.eq is not None:
+                    v = d.eq(x_charge)
+            LI.append(v)
+        enveloppe_max.append(max(LI))
+        enveloppe_min.append(min(LI))
     return xs, enveloppe_max, enveloppe_min
